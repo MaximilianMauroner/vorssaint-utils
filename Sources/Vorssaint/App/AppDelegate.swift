@@ -135,6 +135,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             self?.captureStatusClick()
             self?.showMetricPanel(for: metric, anchoredTo: button)
         }
+        statusController.onSoundClick = { [weak self] button in
+            self?.captureStatusClick()
+            self?.showSoundPanel(anchoredTo: button)
+        }
+        statusController.onSoundItemWillRemove = { [weak self] in
+            guard let self, self.popoverIsOpen, MenuPanelFocus.shared.soundActive else { return }
+            self.closePopover(animated: false, reason: .action)
+        }
         statusController.onClipboardPreviewClick = {
             // No captureStatusClick() here, unlike the other click handlers:
             // it only ever helps anchor the main popover to a status item,
@@ -405,6 +413,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             if self.iconIsOnScreen(), !self.popover.isShown {
+                // The main panel, not whichever item's view was last focused.
+                MenuPanelFocus.shared.showNormalPanel()
                 self.togglePopover()
             }
             if !self.popover.isShown {
@@ -538,6 +548,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         showPopover(anchor: button)
     }
 
+    /// The sound item opens the panel with only the mixer, toggling like a
+    /// metric item and moving an open panel over to itself.
+    private func showSoundPanel(anchoredTo button: NSStatusBarButton) {
+        if NotchSupport.routesAppPanel(), NotchService.shared.acceptsSystemFeedback,
+           NotchSupport.modules().contains(.mixer) {
+            NotchService.shared.showMixer(toggle: true); return
+        }
+        if popoverIsOpen {
+            if MenuPanelFocus.shared.soundActive {
+                closePopover(animated: false, reason: .statusItem)
+            } else {
+                switchPopover(anchoredTo: button) { MenuPanelFocus.shared.focusSound() }
+            }
+            return
+        }
+        MenuPanelFocus.shared.focusSound()
+        showPopover(anchor: button)
+    }
+
     private func scheduleMetricAnchorSwitch(to detailKind: MetricDetailKind, anchoredTo button: NSStatusBarButton) {
         metricAnchorSwitchSerial &+= 1
         let serial = metricAnchorSwitchSerial
@@ -607,7 +636,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
                 MenuPanelFocus.shared.setSwitchingMetricAnchor(false)
                 return
             }
-            self.switchMetricPopover(to: detailKind, anchoredTo: button)
+            self.switchPopover(anchoredTo: button) { MenuPanelFocus.shared.focus(detailKind) }
         }
     }
 
@@ -994,7 +1023,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         }
     }
 
-    private func switchMetricPopover(to detailKind: MetricDetailKind, anchoredTo button: NSStatusBarButton) {
+    private func switchPopover(anchoredTo button: NSStatusBarButton, focus: @escaping () -> Void) {
         popoverIsSwitchingAnchor = true
         MenuPanelFocus.shared.setSwitchingMetricAnchor(true)
         removePopoverDismissMonitor()
@@ -1017,7 +1046,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
                 }
                 return
             }
-            MenuPanelFocus.shared.focus(detailKind)
+            focus()
             self.showPopover(anchor: button, animate: false, activate: false)
             DispatchQueue.main.async {
                 self.popoverIsSwitchingAnchor = false
