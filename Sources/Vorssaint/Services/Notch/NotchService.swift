@@ -1972,6 +1972,14 @@ final class NotchService: ObservableObject {
         if toggle { detailHasPage = false }
     }
 
+    func showMixer(toggle: Bool = false) {
+        if toggle, expanded, selected == .mixer, selectedMetric == nil, !showingAppPanel, !showingSections,
+           !showingCommandBar { collapse(); return }
+        open(.mixer)
+        // Opened from the sound menu bar item, it closes on Escape like the popover.
+        if toggle { detailHasPage = false }
+    }
+
     /// Fan Control is a single card, so its detail fits the card instead of
     /// opening a tall, mostly empty page. A taller card still scrolls in it.
     func updateFanDetailHeight(_ height: CGFloat) {
