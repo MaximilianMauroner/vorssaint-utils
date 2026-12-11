@@ -26,7 +26,8 @@ enum MixerFeatureTests {
         suite.expect(Defaults.registeredDefaults[DefaultsKey.mixerMenuBarIcon] as? Bool == false,
                "the sound menu bar item is off until asked for")
         suite.expect(MenuBarSoundGlyph.symbolName(volume: 0.5, muted: true) == "speaker.slash"
-                && MenuBarSoundGlyph.symbolName(volume: 0, muted: false) == "speaker.slash",
+                && MenuBarSoundGlyph.symbolName(volume: 0, muted: false) == "speaker.slash"
+                && MenuBarSoundGlyph.symbolName(volume: nil, muted: true) == "speaker.slash",
                "the sound item shows a slashed speaker when muted or at zero volume")
         suite.expect(MenuBarSoundGlyph.symbolName(volume: 0.2, muted: false) == "speaker.wave.1"
                 && MenuBarSoundGlyph.symbolName(volume: 0.5, muted: false) == "speaker.wave.2"

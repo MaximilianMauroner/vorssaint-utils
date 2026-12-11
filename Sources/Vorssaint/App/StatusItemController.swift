@@ -60,7 +60,8 @@ final class StatusItemController {
     /// so bind() only touches it once the feature is actually available,
     /// rather than for every launch regardless of whether anyone uses it.
     private var clipboardBindingsInstalled = false
-    private var soundBindingsInstalled = false
+    /// Volume updates for the sound item, held only while the item exists.
+    private var soundVolumeSubscription: AnyCancellable?
     private var soundSymbolName: String?
     private static let mainAutosaveName = "VorssaintMenuBarItem"
     private static let metricAutosavePrefix = "VorssaintMetric"
@@ -219,7 +220,7 @@ final class StatusItemController {
             .store(in: &cancellables)
 
         bindClipboardPreviewIfAvailable()
-        bindSoundIfAvailable()
+        syncSoundItem()
 
         defaultsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification,
                                                                   object: nil,
@@ -244,7 +245,6 @@ final class StatusItemController {
             self.refresh()
             self.bindClipboardPreviewIfAvailable()
             self.syncClipboardPreviewItem()
-            self.bindSoundIfAvailable()
             self.syncSoundItem()
         }
     }
@@ -892,19 +892,6 @@ final class StatusItemController {
 
     // MARK: - Sound item
 
-    /// Subscribes to the output volume once the mixer is available. The mixer
-    /// already watches the default output while it runs, so this adds no
-    /// listener of its own.
-    private func bindSoundIfAvailable() {
-        guard !soundBindingsInstalled, AppFeature.mixer.isAvailable else { return }
-        soundBindingsInstalled = true
-        let mixer = AppVolumeMixer.shared
-        mixer.$systemOutputVolume.combineLatest(mixer.$systemOutputMuted)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.syncSoundItem() }
-            .store(in: &cancellables)
-    }
-
     private func syncSoundItem() {
         guard AppFeature.mixer.isAvailable,
               UserDefaults.standard.bool(forKey: DefaultsKey.mixerMenuBarIcon) else {
@@ -939,6 +926,13 @@ final class StatusItemController {
         // installMetricStatusItem.
         soundStatusItem = item
         item.isVisible = true
+        // The mixer already watches the default output while it runs, so
+        // this adds no listener of its own.
+        let mixer = AppVolumeMixer.shared
+        soundVolumeSubscription = mixer.$systemOutputVolume.combineLatest(mixer.$systemOutputMuted)
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.syncSoundItem() }
         if let button = item.button {
             button.imagePosition = .imageOnly
             button.imageScaling = .scaleNone
@@ -962,6 +956,7 @@ final class StatusItemController {
         guard let item = soundStatusItem else { return }
         soundStatusItem = nil
         soundSymbolName = nil
+        soundVolumeSubscription = nil
         NSStatusBar.system.removeStatusItem(item)
     }
 }
