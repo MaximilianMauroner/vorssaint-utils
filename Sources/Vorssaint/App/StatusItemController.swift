@@ -14,6 +14,8 @@ final class StatusItemController {
     var onMetricClick: ((MenuBarMetric, NSStatusBarButton) -> Void)?
     var onClipboardPreviewClick: (() -> Void)?
     var onSoundClick: ((NSStatusBarButton) -> Void)?
+    /// Runs before the sound item leaves the bar, so a panel anchored to it can close.
+    var onSoundItemWillRemove: (() -> Void)?
 
     private(set) var statusItem: NSStatusItem!
     /// The optional "show latest copy" item: same shape as a metric item —
@@ -954,6 +956,7 @@ final class StatusItemController {
 
     private func removeSoundStatusItem() {
         guard let item = soundStatusItem else { return }
+        onSoundItemWillRemove?()
         soundStatusItem = nil
         soundSymbolName = nil
         soundVolumeSubscription = nil

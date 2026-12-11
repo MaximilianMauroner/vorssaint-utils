@@ -139,6 +139,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             self?.captureStatusClick()
             self?.showSoundPanel(anchoredTo: button)
         }
+        statusController.onSoundItemWillRemove = { [weak self] in
+            guard let self, self.popoverIsOpen, MenuPanelFocus.shared.soundActive else { return }
+            self.closePopover(animated: false, reason: .action)
+        }
         statusController.onClipboardPreviewClick = {
             // No captureStatusClick() here, unlike the other click handlers:
             // it only ever helps anchor the main popover to a status item,
@@ -409,6 +413,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             if self.iconIsOnScreen(), !self.popover.isShown {
+                // The main panel, not whichever item's view was last focused.
+                MenuPanelFocus.shared.showNormalPanel()
                 self.togglePopover()
             }
             if !self.popover.isShown {
